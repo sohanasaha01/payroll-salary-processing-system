@@ -1,0 +1,184 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PayrollPro | Salary Processing System</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:Arial,sans-serif;background:#f4f6fb;color:#202b40}
+.app{display:flex;min-height:100vh}
+.sidebar{width:235px;background:#17243b;color:white;padding:25px 16px}
+.logo{font-size:23px;font-weight:bold;margin-bottom:35px}
+.logo span{color:#65a7ff}
+.menu{display:block;padding:13px 14px;margin:7px 0;border-radius:8px;color:#c7d2e5;text-decoration:none;cursor:pointer}
+.menu:hover,.menu.active{background:#304969;color:white}
+.main{flex:1;min-width:0}
+header{background:white;padding:22px 30px;display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #e5e9f0}
+header h2{font-size:21px}
+.content{padding:30px}
+.cards{display:grid;grid-template-columns:repeat(4,1fr);gap:18px;margin:22px 0}
+.card{background:white;padding:22px;border-radius:12px;box-shadow:0 2px 9px #182b4510}
+.card p{color:#758197;font-size:13px;margin-bottom:13px}
+.card h2{font-size:26px;color:#243b5c}
+.section{display:none}
+.section.active{display:block}
+.panel{background:white;padding:22px;border-radius:12px;margin-top:20px;overflow-x:auto}
+.panel h3{margin-bottom:18px}
+table{width:100%;border-collapse:collapse;min-width:500px}
+th,td{text-align:left;padding:14px;border-bottom:1px solid #edf0f5;font-size:14px}
+th{color:#758197;background:#f8f9fc}
+button{background:#2868d7;color:white;border:0;padding:11px 16px;border-radius:7px;cursor:pointer;margin:3px}
+button:hover{background:#174eae}
+input{padding:11px;border:1px solid #d9dfeb;border-radius:7px;margin:5px;width:100%;max-width:240px}
+.form{display:flex;flex-wrap:wrap;gap:8px;margin:15px 0}
+.status{color:#16845c;font-weight:bold}
+.note{color:#758197;font-size:13px;margin-top:15px}
+@media(max-width:900px){.cards{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:600px){.app{display:block}.sidebar{width:100%;padding:15px}.logo{margin-bottom:12px}.menu{display:inline-block;padding:9px}.content{padding:15px}header{padding:16px}.cards{grid-template-columns:1fr 1fr}}
+</style>
+</head>
+<body>
+<div class="app">
+<aside class="sidebar">
+<div class="logo">Payroll<span>Pro</span></div>
+<a class="menu active" onclick="show('dashboard',this)">Dashboard</a>
+<a class="menu" onclick="show('employees',this)">Employees</a>
+<a class="menu" onclick="show('attendance',this)">Attendance</a>
+<a class="menu" onclick="show('salary',this)">Salary Structure</a>
+<a class="menu" onclick="show('payroll',this)">Payroll Processing</a>
+<a class="menu" onclick="show('payslips',this)">Payslips</a>
+</aside>
+<main class="main">
+<header><h2 id="heading">Dashboard</h2><span>HR Administrator</span></header>
+<div class="content">
+
+<section id="dashboard" class="section active">
+<h2>Welcome to PayrollPro</h2>
+<p class="note">Payroll and Employee Management Prototype</p>
+<div class="cards">
+<div class="card"><p>Total Employees</p><h2 id="total">3</h2></div>
+<div class="card"><p>Monthly Payroll</p><h2>₹1,25,000</h2></div>
+<div class="card"><p>Attendance</p><h2>94%</h2></div>
+<div class="card"><p>Pending Payroll</p><h2>02</h2></div>
+</div>
+<div class="panel"><h3>System Overview</h3>
+<p>Manage employee information, track attendance, maintain salary structures and process monthly payroll from one dashboard.</p></div>
+</section>
+
+<section id="employees" class="section">
+<h2>Employee Management</h2>
+<div class="panel">
+<h3>Add Employee</h3>
+<div class="form">
+<input id="ename" placeholder="Employee Name">
+<input id="eid" placeholder="Employee ID">
+<input id="role" placeholder="Designation">
+<input id="esalary" type="number" placeholder="Monthly Salary">
+<button onclick="addEmployee()">Add Employee</button>
+</div>
+<h3>Employee Records</h3>
+<table><thead><tr><th>ID</th><th>Name</th><th>Designation</th><th>Salary</th></tr></thead><tbody id="employeeRows">
+<tr><td>E001</td><td>Rahul Sharma</td><td>Manager</td><td>₹50,000</td></tr>
+<tr><td>E002</td><td>Priya Das</td><td>Accountant</td><td>₹40,000</td></tr>
+<tr><td>E003</td><td>Amit Roy</td><td>Developer</td><td>₹35,000</td></tr>
+</tbody></table>
+</div>
+</section>
+
+<section id="attendance" class="section">
+<h2>Attendance Management</h2>
+<div class="panel">
+<h3>Attendance Overview</h3>
+<table><tr><th>Employee</th><th>Present Days</th><th>Status</th></tr>
+<tr><td>Rahul Sharma</td><td>26</td><td class="status">Present</td></tr>
+<tr><td>Priya Das</td><td>24</td><td class="status">Present</td></tr>
+<tr><td>Amit Roy</td><td>25</td><td class="status">Present</td></tr></table>
+<p class="note">Sample attendance data for demonstration.</p>
+</div>
+</section>
+
+<section id="salary" class="section">
+<h2>Salary Structure</h2>
+<div class="panel">
+<h3>Salary Components</h3>
+<table><tr><th>Component</th><th>Description</th></tr>
+<tr><td>Basic Salary</td><td>Base monthly salary</td></tr>
+<tr><td>HRA</td><td>House Rent Allowance</td></tr>
+<tr><td>Allowances</td><td>Additional benefits</td></tr>
+<tr><td>Deductions</td><td>Applicable deductions</td></tr>
+<tr><td>Net Salary</td><td>Final payable salary</td></tr></table>
+</div>
+</section>
+
+<section id="payroll" class="section">
+<h2>Payroll Processing</h2>
+<div class="panel">
+<h3>Calculate Sample Salary</h3>
+<input id="basic" type="number" placeholder="Enter basic salary">
+<input id="hra" type="number" placeholder="Enter HRA">
+<input id="allowance" type="number" placeholder="Enter allowances">
+<input id="deduction" type="number" placeholder="Enter deductions">
+<button onclick="calculate()">Calculate Salary</button>
+<h3 id="result" style="margin-top:20px">Net Salary: ₹0</h3>
+<p class="note">Demonstration calculation only. Actual payroll rules and tax deductions are not implemented.</p>
+</div>
+</section>
+
+<section id="payslips" class="section">
+<h2>Payslip Management</h2>
+<div class="panel">
+<h3>Generate Demo Payslip</h3>
+<input id="pname" placeholder="Employee Name">
+<input id="pmonth" placeholder="Pay Month">
+<input id="pamount" type="number" placeholder="Net Salary">
+<button onclick="payslip()">Generate Payslip</button>
+<div id="slip"></div>
+</div>
+</section>
+</div>
+</main>
+</div>
+<script>
+function show(id,el){
+document.querySelectorAll('.section').forEach(s=>s.classList.remove('active'));
+document.getElementById(id).classList.add('active');
+document.querySelectorAll('.menu').forEach(m=>m.classList.remove('active'));
+el.classList.add('active');
+document.getElementById('heading').textContent=el.textContent;
+}
+function addEmployee(){
+let name=document.getElementById('ename').value;
+let id=document.getElementById('eid').value;
+let role=document.getElementById('role').value;
+let salary=document.getElementById('esalary').value;
+if(!name||!id||!role||!salary){alert('Fill all employee fields');return}
+let row=document.createElement('tr');
+[id,name,role,'₹'+Number(salary).toLocaleString('en-IN')].forEach(value=>{
+let cell=document.createElement('td');cell.textContent=value;row.appendChild(cell);
+});
+document.getElementById('employeeRows').appendChild(row);
+document.getElementById('total').textContent=Number(document.getElementById('total').textContent)+1;
+['ename','eid','role','esalary'].forEach(x=>document.getElementById(x).value='');
+}
+function calculate(){
+let b=Number(document.getElementById('basic').value)||0;
+let h=Number(document.getElementById('hra').value)||0;
+let a=Number(document.getElementById('allowance').value)||0;
+let d=Number(document.getElementById('deduction').value)||0;
+document.getElementById('result').textContent='Net Salary: ₹'+(b+h+a-d).toLocaleString('en-IN');
+}
+function payslip(){
+let n=document.getElementById('pname').value;
+let m=document.getElementById('pmonth').value;
+let a=document.getElementById('pamount').value;
+if(!n||!m||!a){alert('Fill all payslip fields');return}
+document.getElementById('slip').innerHTML='';
+let h=document.createElement('h3');h.textContent='PAYSLIP';
+let p=document.createElement('p');p.textContent='Employee: '+n+' | Month: '+m+' | Net Salary: ₹'+Number(a).toLocaleString('en-IN');
+document.getElementById('slip').append(h,p);
+}
+</script>
+</body>
+</html>
