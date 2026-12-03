@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block title %}Payslips - SRS FR 13 & 14{% endblock %}
+{% block content %}
+<h3 class="fw-bold mb-3">Employee Payslips (SRS FR-13 & FR-14)</h3>
+<div class="card p-4">
+  <div class="table-responsive">
+    <table class="table table-hover align-middle">
+      <thead class="table-light">
+        <tr><th>Payslip ID</th><th>Period</th><th>Employee</th><th>Department</th><th>Gross</th><th>Deductions</th><th>Net Pay</th><th>Generated On</th><th>Action</th></tr>
+      </thead>
+      <tbody>
+        {% for p in payslips %}
+        <tr>
+          <td class="fw-bold">{{ p.payslip_id }}</td>
+          <td>{{ p.payroll_period }}</td>
+          <td>{{ p.employee_id }} - {{ p.full_name }}</td>
+          <td>{{ p.department }}</td>
+          <td>₹{{ "%.2f"|format(p.gross_salary) }}</td>
+          <td class="text-danger">₹{{ "%.2f"|format(p.total_deductions) }}</td>
+          <td class="fw-bold text-success">₹{{ "%.2f"|format(p.net_salary) }}</td>
+          <td>{{ p.generated_date }}</td>
+          <td><a href="{{ url_for('view_payslip', payslip_id=p.payslip_id) }}" class="btn btn-sm btn-primary">View / Print Payslip</a></td>
+        </tr>
+        {% else %}
+        <tr><td colspan="9" class="text-center text-muted">No payslips generated yet. Approve a payroll run first and click "Generate Payslips".</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

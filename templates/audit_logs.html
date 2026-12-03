@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block title %}Audit Logs - SRS FR 16{% endblock %}
+{% block content %}
+<h3 class="fw-bold mb-3">System Audit Trail (SRS FR-16)</h3>
+<div class="card p-4">
+  <form method="GET" class="row g-2 mb-3">
+    <div class="col-md-3"><input type="text" name="action" value="{{ action_filter }}" class="form-control form-control-sm" placeholder="Filter by Action (e.g. PAYROLL)"></div>
+    <div class="col-md-3"><input type="text" name="entity" value="{{ entity_filter }}" class="form-control form-control-sm" placeholder="Filter by Entity (e.g. Employee)"></div>
+    <div class="col-md-2"><button type="submit" class="btn btn-sm btn-dark w-100">Filter Logs</button></div>
+  </form>
+  <div class="table-responsive">
+    <table class="table table-sm table-striped">
+      <thead class="table-light"><tr><th>Log ID</th><th>Timestamp</th><th>User</th><th>Action</th><th>Entity</th><th>Record ID</th><th>Details</th></tr></thead>
+      <tbody>
+        {% for l in logs %}
+        <tr>
+          <td>{{ l.audit_id }}</td><td>{{ l.timestamp }}</td><td>{{ l.username }}</td>
+          <td><span class="badge bg-secondary">{{ l.action }}</span></td>
+          <td>{{ l.entity }}</td><td>{{ l.entity_id }}</td><td>{{ l.details }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

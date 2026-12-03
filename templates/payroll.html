@@ -1,0 +1,188 @@
+{% extends "base.html" %}
+{% block title %}Payroll Processing - SRS FR 10, 11, 12{% endblock %}
+{% block content %}
+<h3 class="fw-bold mb-3">Payroll Calculation, Batch Generation & Approval (SRS FR-10, 11, 12)</h3>
+
+<div class="row g-4 mb-4">
+  <!-- SRS FR-10 Interactive Single Employee Salary Calculator -->
+  <div class="col-md-6">
+    <div class="card p-4 h-100">
+      <h6 class="fw-bold mb-2">1. Interactive Salary Calculator Preview (FR-10)</h6>
+      <p class="text-muted small">Test salary computation from attendance + salary rules before running batch payroll.</p>
+      <div class="row g-2 mb-3">
+        <div class="col-md-4">
+          <select id="calc_emp" class="form-select form-select-sm">
+            {% for e in employees %}
+            <option value="{{ e.employee_id }}">{{ e.employee_id }} - {{ e.full_name }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="col-md-3"><input type="date" id="calc_start" value="2026-10-01" class="form-control form-control-sm"></div>
+        <div class="col-md-3"><input type="date" id="calc_end" value="2026-10-22" class="form-control form-control-sm"></div>
+        <div class="col-md-2"><button type="button" onclick="previewSalary()" class="btn btn-sm btn-outline-primary w-100">Compute</button></div>
+      </div>
+      <div id="calc_output" class="bg-light p-3 rounded small">
+        Click <strong>Compute</strong> to inspect itemized earnings, deductions, and net salary.
+      </div>
+    </div>
+  </div>
+
+  <!-- SRS FR-11 Batch Generate Payroll -->
+  <div class="col-md-6">
+    <div class="card p-4 h-100">
+      <h6 class="fw-bold mb-2">2. Generate Payroll Run (FR-11)</h6>
+      <p class="text-muted small">Creates a Draft payroll batch across eligible employees.</p>
+      {% if session.get('role') == 'HR_Admin' %}
+      <form method="POST" class="row g-2">
+        <div class="col-md-6">
+          <label class="form-label small mb-1">Payroll Period Label</label>
+          <input type="text" name="payroll_period" value="October 2026" class="form-control form-control-sm" required>
+        </div>
+        <div class="col-md-6">
+          <label class="form-label small mb-1">Department Scope</label>
+          <select name="department_filter" class="form-select form-select-sm">
+            <option value="ALL">All Departments</option>
+            <option value="Engineering">Engineering</option>
+            <option value="Finance">Finance</option>
+            <option value="Human Resources">Human Resources</option>
+          </select>
+        </div>
+        <div class="col-md-4">
+          <label class="form-label small mb-1">Start Date</label>
+          <input type="date" name="start_date" value="2026-10-01" class="form-control form-control-sm" required>
+        </div>
+        <div class="col-md-4">
+          <label class="form-label small mb-1">End Date</label>
+          <input type="date" name="end_date" value="2026-10-22" class="form-control form-control-sm" required>
+        </div>
+        <div class="col-md-4 d-flex align-items-end">
+          <button type="submit" class="btn btn-sm btn-success w-100">Generate Draft Run</button>
+        </div>
+      </form>
+      {% else %}
+      <div class="alert alert-secondary small mb-0">Log in as <strong>HR Admin</strong> to initiate new payroll runs.</div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+<!-- Payroll Runs Master Table -->
+<div class="card p-4 mb-4">
+  <h6 class="fw-bold mb-3">Payroll Runs History</h6>
+  <div class="table-responsive">
+    <table class="table table-hover align-middle">
+      <thead class="table-light">
+        <tr><th>Run ID</th><th>Period</th><th>Dates</th><th>Scope</th><th>Employees</th><th>Total Gross</th><th>Total Net</th><th>Status</th><th>Inspect</th></tr>
+      </thead>
+      <tbody>
+        {% for r in runs %}
+        <tr class="{% if selected_run and selected_run.payroll_id == r.payroll_id %}table-active{% endif %}">
+          <td class="fw-bold">#{{ r.payroll_id }}</td>
+          <td>{{ r.payroll_period }}</td>
+          <td><small>{{ r.start_date }} to {{ r.end_date }}</small></td>
+          <td>{{ r.department_filter }}</td>
+          <td>{{ r.emp_count }}</td>
+          <td>₹{{ "%.2f"|format(r.total_gross) }}</td>
+          <td class="fw-bold text-success">₹{{ "%.2f"|format(r.total_net) }}</td>
+          <td>
+            <span class="badge bg-{% if r.status == 'Approved' %}success{% elif r.status == 'Rejected' %}danger{% else %}warning text-dark{% endif %}">
+              {{ r.status }}
+            </span>
+          </td>
+          <td><a href="{{ url_for('payroll', run_id=r.payroll_id) }}" class="btn btn-sm btn-outline-dark">View Details</a></td>
+        </tr>
+        {% else %}
+        <tr><td colspan="9" class="text-center text-muted">No payroll runs yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+{% if selected_run %}
+<div class="card p-4">
+  <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+    <div>
+      <h5 class="fw-bold mb-0">Payroll Run #{{ selected_run.payroll_id }} — {{ selected_run.payroll_period }} ({{ selected_run.status }})</h5>
+      {% if selected_run.approval_comments %}
+      <small class="text-muted">Approver Note: "{{ selected_run.approval_comments }}" on {{ selected_run.approval_date }}</small>
+      {% endif %}
+    </div>
+
+    <div class="d-flex gap-2">
+      {% if selected_run.status == 'Draft' and session.get('role') in ('Approver', 'HR_Admin') %}
+      <form method="POST" action="{{ url_for('payroll_decision', payroll_id=selected_run.payroll_id) }}" class="d-flex gap-2">
+        <input type="text" name="comments" class="form-control form-control-sm" placeholder="Approval/Rejection comments">
+        <button type="submit" name="decision" value="Approved" class="btn btn-sm btn-success">Approve (FR-12)</button>
+        <button type="submit" name="decision" value="Rejected" class="btn btn-sm btn-danger">Reject</button>
+      </form>
+      {% elif selected_run.status == 'Approved' and session.get('role') in ('Approver', 'HR_Admin') %}
+      <form method="POST" action="{{ url_for('generate_payslips', payroll_id=selected_run.payroll_id) }}">
+        <button type="submit" class="btn btn-sm btn-primary"><i class="bi bi-file-earmark-check me-1"></i>Generate Payslips (FR-13)</button>
+      </form>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="table-responsive">
+    <table class="table table-sm table-bordered align-middle">
+      <thead class="table-light">
+        <tr>
+          <th>Emp ID</th><th>Name</th><th>Dept</th><th>Payable Days</th><th>OT Hrs</th>
+          <th>Basic</th><th>Allowances</th><th>OT Pay</th><th>Bonus</th>
+          <th>Gross</th><th>PF + Tax + Other</th><th>Net Salary</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for d in run_details %}
+        <tr>
+          <td>{{ d.employee_id }}</td>
+          <td>{{ d.full_name }}</td>
+          <td>{{ d.department }}</td>
+          <td>{{ d.working_days_payable }}</td>
+          <td>{{ d.overtime_hours }}</td>
+          <td>₹{{ "%.2f"|format(d.basic_earned) }}</td>
+          <td>₹{{ "%.2f"|format(d.allowances_earned) }}</td>
+          <td>₹{{ "%.2f"|format(d.overtime_pay) }}</td>
+          <td>₹{{ "%.2f"|format(d.bonus_amount) }}</td>
+          <td class="fw-bold">₹{{ "%.2f"|format(d.gross_salary) }}</td>
+          <td class="text-danger">-₹{{ "%.2f"|format(d.total_deductions) }}</td>
+          <td class="fw-bold text-success">₹{{ "%.2f"|format(d.net_salary) }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script>
+async function previewSalary() {
+  const emp = document.getElementById('calc_emp').value;
+  const start = document.getElementById('calc_start').value;
+  const end = document.getElementById('calc_end').value;
+  const out = document.getElementById('calc_output');
+  out.innerHTML = 'Calculating...';
+
+  const res = await fetch('/api/calculate-salary', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({employee_id: emp, start_date: start, end_date: end})
+  });
+  const data = await res.json();
+  if (!data.ok) {
+    out.innerHTML = `<span class="text-danger fw-bold">${data.error}</span>`;
+    return;
+  }
+  const c = data.calculation;
+  out.innerHTML = `
+    <strong>${c.employee_name} (${c.employee_id})</strong> — Payable Days: ${c.working_days_payable}/${c.total_days}, OT: ${c.overtime_hours} hrs<br>
+    Basic: ₹${c.basic_earned.toFixed(2)} | Allowances: ₹${c.allowances_earned.toFixed(2)} | OT: ₹${c.overtime_pay.toFixed(2)} | Bonus: ₹${c.bonus_amount.toFixed(2)}<br>
+    <strong>Gross Salary: ₹${c.gross_salary.toFixed(2)}</strong> | Deductions (PF+Tax+Other): <span class="text-danger">-₹${c.total_deductions.toFixed(2)}</span><br>
+    <span class="text-success fw-bold fs-6">Net Payable Salary: ₹${c.net_salary.toFixed(2)}</span>
+  `;
+}
+</script>
+{% endblock %}

@@ -1,0 +1,76 @@
+{% extends "base.html" %}
+{% block title %}Dashboard - Payroll System{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+  <div>
+    <h3 class="fw-bold mb-0">System Dashboard</h3>
+    <small class="text-muted">Role: {{ session.get('role') }} | Pre-loaded with October 2026 attendance & salary structures for instant payroll execution</small>
+  </div>
+</div>
+
+<div class="row g-3 mb-4">
+  <div class="col-md-3">
+    <div class="card p-3 border-start border-4 border-primary">
+      <div class="text-muted small">Active Employees (FR 5-7)</div>
+      <h3 class="fw-bold mb-0">{{ emp_count }}</h3>
+    </div>
+  </div>
+  <div class="col-md-3">
+    <div class="card p-3 border-start border-4 border-success">
+      <div class="text-muted small">Configured Salary Structures (FR 8)</div>
+      <h3 class="fw-bold mb-0">{{ struct_count }}</h3>
+    </div>
+  </div>
+  <div class="col-md-3">
+    <div class="card p-3 border-start border-4 border-warning">
+      <div class="text-muted small">Attendance Logs (FR 9)</div>
+      <h3 class="fw-bold mb-0">{{ att_count }}</h3>
+    </div>
+  </div>
+  <div class="col-md-3">
+    <div class="card p-3 border-start border-4 border-info">
+      <div class="text-muted small">Generated Payslips (FR 13-14)</div>
+      <h3 class="fw-bold mb-0">{{ payslip_count }}</h3>
+    </div>
+  </div>
+</div>
+
+<div class="card p-4">
+  <div class="d-flex justify-content-between align-items-center mb-3">
+    <h5 class="fw-bold mb-0">Recent Payroll Runs</h5>
+    <a href="{{ url_for('payroll') }}" class="btn btn-sm btn-primary">Go to Payroll Processing &rarr;</a>
+  </div>
+  {% if runs %}
+  <table class="table table-hover align-middle">
+    <thead class="table-light">
+      <tr>
+        <th>Run ID</th>
+        <th>Period</th>
+        <th>Department</th>
+        <th>Status</th>
+        <th>Created Date</th>
+        <th>Action</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for r in runs %}
+      <tr>
+        <td>#{{ r.payroll_id }}</td>
+        <td>{{ r.payroll_period }}</td>
+        <td>{{ r.department_filter }}</td>
+        <td>
+          <span class="badge bg-{% if r.status == 'Approved' %}success{% elif r.status == 'Rejected' %}danger{% else %}warning text-dark{% endif %}">
+            {{ r.status }}
+          </span>
+        </td>
+        <td>{{ r.created_date }}</td>
+        <td><a href="{{ url_for('payroll', run_id=r.payroll_id) }}" class="btn btn-sm btn-outline-secondary">Inspect</a></td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <p class="text-muted mb-0">No payroll runs generated yet. Open <strong>Payroll Runs (FR 10-12)</strong> to run October 2026 payroll (<code>2026-10-01</code> to <code>2026-10-22</code>).</p>
+  {% endif %}
+</div>
+{% endblock %}

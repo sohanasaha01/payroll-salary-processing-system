@@ -1,0 +1,118 @@
+{% extends "base.html" %}
+{% block title %}Employees - SRS FR 5, 6, 7{% endblock %}
+{% block content %}
+<h3 class="fw-bold mb-3">Employee Management (SRS FR-5, FR-6, FR-7)</h3>
+
+{% if session.get('role') == 'HR_Admin' %}
+<div class="card p-4 mb-4">
+  <h6 class="fw-bold mb-3">Add New Employee (FR-5)</h6>
+  <form method="POST" class="row g-2">
+    <div class="col-md-2"><input type="text" name="employee_id" class="form-control" placeholder="ID (e.g. EMP005)" required></div>
+    <div class="col-md-3"><input type="text" name="full_name" class="form-control" placeholder="Full Name" required></div>
+    <div class="col-md-2">
+      <select name="department" class="form-select" required>
+        <option value="Engineering">Engineering</option>
+        <option value="Finance">Finance</option>
+        <option value="Human Resources">Human Resources</option>
+        <option value="Operations">Operations</option>
+      </select>
+    </div>
+    <div class="col-md-2"><input type="text" name="designation" class="form-control" placeholder="Designation" required></div>
+    <div class="col-md-3"><input type="date" name="joining_date" class="form-control" required></div>
+    <div class="col-md-3"><input type="email" name="contact_email" class="form-control" placeholder="Email" required></div>
+    <div class="col-md-2"><input type="text" name="contact_phone" class="form-control" placeholder="Phone" required></div>
+    <div class="col-md-3"><input type="text" name="bank_account" class="form-control" placeholder="IFSC / Bank Acct" required></div>
+    <div class="col-md-2">
+      <select name="status" class="form-select">
+        <option value="Active">Active</option>
+        <option value="Inactive">Inactive</option>
+      </select>
+    </div>
+    <div class="col-md-2"><button type="submit" class="btn btn-primary w-100">Add Employee</button></div>
+  </form>
+</div>
+{% endif %}
+
+<div class="card p-4 mb-4">
+  <h6 class="fw-bold mb-3">Search & Filter Employees (FR-6)</h6>
+  <form method="GET" class="row g-2">
+    <div class="col-md-3"><input type="text" name="emp_id" value="{{ filters.emp_id }}" class="form-control" placeholder="Employee ID"></div>
+    <div class="col-md-3"><input type="text" name="name" value="{{ filters.name }}" class="form-control" placeholder="Employee Name"></div>
+    <div class="col-md-2">
+      <select name="department" class="form-select">
+        <option value="">All Departments</option>
+        {% for d in ['Engineering', 'Finance', 'Human Resources', 'Operations'] %}
+        <option value="{{ d }}" {% if filters.department == d %}selected{% endif %}>{{ d }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-md-2">
+      <select name="status" class="form-select">
+        <option value="">All Statuses</option>
+        <option value="Active" {% if filters.status == 'Active' %}selected{% endif %}>Active</option>
+        <option value="Inactive" {% if filters.status == 'Inactive' %}selected{% endif %}>Inactive</option>
+      </select>
+    </div>
+    <div class="col-md-2 d-flex gap-1">
+      <button type="submit" class="btn btn-dark w-100">Search</button>
+      <a href="{{ url_for('employees') }}" class="btn btn-outline-secondary">Reset</a>
+    </div>
+  </form>
+</div>
+
+<div class="card p-4">
+  <h6 class="fw-bold mb-3">Employee Directory ({{ employees|length }} found)</h6>
+  <div class="table-responsive">
+    <table class="table table-hover align-middle">
+      <thead class="table-light">
+        <tr>
+          <th>ID</th><th>Name</th><th>Department</th><th>Designation</th><th>Joining Date</th><th>Contact</th><th>Status</th>
+          {% if session.get('role') == 'HR_Admin' %}<th>Update (FR-7)</th>{% endif %}
+        </tr>
+      </thead>
+      <tbody>
+        {% for e in employees %}
+        <tr>
+          <td class="fw-bold">{{ e.employee_id }}</td>
+          <td>{{ e.full_name }}</td>
+          <td>{{ e.department }}</td>
+          <td>{{ e.designation }}</td>
+          <td>{{ e.joining_date }}</td>
+          <td><small>{{ e.contact_email }}<br>{{ e.contact_phone }}</small></td>
+          <td><span class="badge bg-{% if e.status == 'Active' %}success{% else %}secondary{% endif %}">{{ e.status }}</span></td>
+          {% if session.get('role') == 'HR_Admin' %}
+          <td>
+            <button class="btn btn-sm btn-outline-primary" data-bs-toggle="modal" data-bs-target="#editModal{{ e.employee_id }}">Edit</button>
+            <div class="modal fade" id="editModal{{ e.employee_id }}" tabindex="-1">
+              <div class="modal-dialog">
+                <form method="POST" action="{{ url_for('update_employee', emp_id=e.employee_id) }}" class="modal-content">
+                  <div class="modal-header"><h5 class="modal-title">Update {{ e.employee_id }} (FR-7)</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+                  <div class="modal-body row g-2">
+                    <div class="col-12"><label class="form-label">Full Name</label><input type="text" name="full_name" value="{{ e.full_name }}" class="form-control" required></div>
+                    <div class="col-6"><label class="form-label">Department</label><input type="text" name="department" value="{{ e.department }}" class="form-control" required></div>
+                    <div class="col-6"><label class="form-label">Designation</label><input type="text" name="designation" value="{{ e.designation }}" class="form-control" required></div>
+                    <div class="col-6"><label class="form-label">Email</label><input type="email" name="contact_email" value="{{ e.contact_email }}" class="form-control" required></div>
+                    <div class="col-6"><label class="form-label">Phone</label><input type="text" name="contact_phone" value="{{ e.contact_phone }}" class="form-control" required></div>
+                    <div class="col-8"><label class="form-label">Bank Account</label><input type="text" name="bank_account" value="{{ e.bank_account }}" class="form-control" required></div>
+                    <div class="col-4"><label class="form-label">Status</label>
+                      <select name="status" class="form-select">
+                        <option value="Active" {% if e.status == 'Active' %}selected{% endif %}>Active</option>
+                        <option value="Inactive" {% if e.status == 'Inactive' %}selected{% endif %}>Inactive</option>
+                      </select>
+                    </div>
+                  </div>
+                  <div class="modal-footer"><button type="submit" class="btn btn-primary">Save Changes</button></div>
+                </form>
+              </div>
+            </div>
+          </td>
+          {% endif %}
+        </tr>
+        {% else %}
+        <tr><td colspan="8" class="text-center text-muted">Error 6.3.1: No matching employee found.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

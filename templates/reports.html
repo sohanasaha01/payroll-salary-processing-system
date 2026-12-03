@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+{% block title %}Payroll Reports - SRS FR 15{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <h3 class="fw-bold mb-0">Payroll Reports & CSV Export (SRS FR-15)</h3>
+  <a href="{{ url_for('reports', department=dept, employee_id=emp_id, export='csv') }}" class="btn btn-success btn-sm">
+    <i class="bi bi-download me-1"></i>Export Spreadsheet (CSV)
+  </a>
+</div>
+
+<div class="card p-4 mb-4">
+  <h6 class="fw-bold mb-3">Department-Wise Payroll Summary</h6>
+  <table class="table table-sm table-bordered">
+    <thead class="table-light"><tr><th>Department</th><th>Employees</th><th>Total Gross</th><th>Total Deductions</th><th>Total Net Payout</th></tr></thead>
+    <tbody>
+      {% for ds in dept_summary %}
+      <tr>
+        <td class="fw-bold">{{ ds.department }}</td>
+        <td>{{ ds.headcount }}</td>
+        <td>₹{{ "%.2f"|format(ds.total_gross) }}</td>
+        <td class="text-danger">₹{{ "%.2f"|format(ds.total_deductions) }}</td>
+        <td class="fw-bold text-success">₹{{ "%.2f"|format(ds.total_net) }}</td>
+      </tr>
+      {% else %}
+      <tr><td colspan="5" class="text-center text-muted">No payroll data available yet. Generate a payroll run first.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+<div class="card p-4">
+  <form method="GET" class="row g-2 mb-3">
+    <div class="col-md-3">
+      <select name="department" class="form-select form-select-sm">
+        <option value="">All Departments</option>
+        {% for d in ['Engineering', 'Finance', 'Human Resources', 'Operations'] %}
+        <option value="{{ d }}" {% if dept == d %}selected{% endif %}>{{ d }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-md-3"><input type="text" name="employee_id" value="{{ emp_id }}" class="form-control form-control-sm" placeholder="Filter by Employee ID"></div>
+    <div class="col-md-2"><button type="submit" class="btn btn-sm btn-primary w-100">Filter Report</button></div>
+  </form>
+
+  <div class="table-responsive">
+    <table class="table table-sm table-hover">
+      <thead class="table-light">
+        <tr><th>Run</th><th>Period</th><th>Status</th><th>Emp ID</th><th>Name</th><th>Dept</th><th>Gross</th><th>Deductions</th><th>Net Pay</th></tr>
+      </thead>
+      <tbody>
+        {% for r in rows %}
+        <tr>
+          <td>#{{ r.payroll_id }}</td><td>{{ r.payroll_period }}</td><td>{{ r.run_status }}</td>
+          <td>{{ r.employee_id }}</td><td>{{ r.full_name }}</td><td>{{ r.department }}</td>
+          <td>₹{{ "%.2f"|format(r.gross_salary) }}</td>
+          <td>₹{{ "%.2f"|format(r.total_deductions) }}</td>
+          <td class="fw-bold">₹{{ "%.2f"|format(r.net_salary) }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

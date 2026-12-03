@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+{% block title %}Salary Structures - SRS FR 8{% endblock %}
+{% block content %}
+<h3 class="fw-bold mb-3">Manage Salary Structure (SRS FR-8)</h3>
+
+{% if session.get('role') == 'HR_Admin' %}
+<div class="card p-4 mb-4">
+  <h6 class="fw-bold mb-3">Assign / Revise Employee Salary Structure</h6>
+  <form method="POST" class="row g-3">
+    <div class="col-md-3">
+      <label class="form-label">Employee</label>
+      <select name="employee_id" class="form-select" required>
+        {% for e in employees %}
+        <option value="{{ e.employee_id }}">{{ e.employee_id }} - {{ e.full_name }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-md-3"><label class="form-label">Basic Salary (₹)</label><input type="number" step="0.01" name="basic_salary" class="form-control" required></div>
+    <div class="col-md-3"><label class="form-label">HRA Allowance (₹)</label><input type="number" step="0.01" name="hra_allowance" value="0" class="form-control"></div>
+    <div class="col-md-3"><label class="form-label">Special Allowance (₹)</label><input type="number" step="0.01" name="special_allowance" value="0" class="form-control"></div>
+    <div class="col-md-2"><label class="form-label">Bonus (₹)</label><input type="number" step="0.01" name="bonus" value="0" class="form-control"></div>
+    <div class="col-md-2"><label class="form-label">OT Rate / Hr (₹)</label><input type="number" step="0.01" name="overtime_rate_per_hour" value="500" class="form-control"></div>
+    <div class="col-md-2"><label class="form-label">PF Deduction (%)</label><input type="number" step="0.1" name="pf_deduction_pct" value="12.0" class="form-control"></div>
+    <div class="col-md-2"><label class="form-label">TDS / Tax (%)</label><input type="number" step="0.1" name="tax_deduction_pct" value="5.0" class="form-control"></div>
+    <div class="col-md-2"><label class="form-label">Other Deductions (₹)</label><input type="number" step="0.01" name="other_deductions" value="0" class="form-control"></div>
+    <div class="col-md-2"><label class="form-label">Effective Start</label><input type="date" name="effective_start" value="2026-01-01" class="form-control" required></div>
+    <div class="col-md-2"><label class="form-label">Effective End</label><input type="date" name="effective_end" class="form-control"></div>
+    <div class="col-md-3 d-flex align-items-end"><button type="submit" class="btn btn-primary w-100">Save Salary Structure</button></div>
+  </form>
+</div>
+{% endif %}
+
+<div class="card p-4">
+  <h6 class="fw-bold mb-3">Configured Salary Structures</h6>
+  <div class="table-responsive">
+    <table class="table table-hover align-middle">
+      <thead class="table-light">
+        <tr>
+          <th>ID</th><th>Employee</th><th>Basic</th><th>Allowances (HRA+Spl)</th><th>Bonus</th><th>OT Rate</th><th>Deduction Rules</th><th>Effective Period</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for s in structures %}
+        <tr>
+          <td>#{{ s.salary_id }}</td>
+          <td><strong>{{ s.employee_id }}</strong> - {{ s.full_name }}</td>
+          <td>₹{{ "%.2f"|format(s.basic_salary) }}</td>
+          <td>₹{{ "%.2f"|format(s.hra_allowance + s.special_allowance) }}</td>
+          <td>₹{{ "%.2f"|format(s.bonus) }}</td>
+          <td>₹{{ "%.2f"|format(s.overtime_rate_per_hour) }}/hr</td>
+          <td>PF {{ s.pf_deduction_pct }}% | Tax {{ s.tax_deduction_pct }}% | Fixed ₹{{ s.other_deductions }}</td>
+          <td>{{ s.effective_start }} to {{ s.effective_end or 'Ongoing' }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+{% block title %}Payslip {{ ps.payslip_id }}{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3 no-print">
+  <a href="{{ url_for('payslips') }}" class="btn btn-outline-secondary btn-sm">&larr; Back to Payslips</a>
+  <button onclick="window.print()" class="btn btn-dark btn-sm"><i class="bi bi-printer me-1"></i>Print / Save as PDF</button>
+</div>
+
+<div class="card p-5 mx-auto" style="max-width: 820px;">
+  <div class="d-flex justify-content-between border-bottom pb-3 mb-4">
+    <div>
+      <h4 class="fw-bold mb-0">PAYROLL & SALARY PROCESSING SYSTEM</h4>
+      <small class="text-muted">Official Salary Statement — {{ ps.payroll_period }}</small>
+    </div>
+    <div class="text-end">
+      <span class="badge bg-success mb-1">FINALIZED & APPROVED</span><br>
+      <small class="text-muted">Payslip ID: <strong>{{ ps.payslip_id }}</strong></small>
+    </div>
+  </div>
+
+  <div class="row mb-4 small">
+    <div class="col-6">
+      <p class="mb-1"><strong>Employee Name:</strong> {{ ps.full_name }}</p>
+      <p class="mb-1"><strong>Employee ID:</strong> {{ ps.employee_id }}</p>
+      <p class="mb-1"><strong>Department / Role:</strong> {{ ps.department }} — {{ ps.designation }}</p>
+    </div>
+    <div class="col-6 text-end">
+      <p class="mb-1"><strong>Pay Period:</strong> {{ ps.start_date }} to {{ ps.end_date }}</p>
+      <p class="mb-1"><strong>Payable Days / OT:</strong> {{ ps.working_days_payable }} days / {{ ps.overtime_hours }} hrs</p>
+      <p class="mb-1"><strong>Bank Account:</strong> {{ ps.bank_account }}</p>
+    </div>
+  </div>
+
+  <div class="row">
+    <div class="col-6">
+      <table class="table table-bordered table-sm">
+        <thead class="table-light"><tr><th>Earnings</th><th class="text-end">Amount (₹)</th></tr></thead>
+        <tbody>
+          <tr><td>Basic Salary Earned</td><td class="text-end">{{ "%.2f"|format(ps.basic_earned) }}</td></tr>
+          <tr><td>HRA & Special Allowances</td><td class="text-end">{{ "%.2f"|format(ps.allowances_earned) }}</td></tr>
+          <tr><td>Overtime Pay</td><td class="text-end">{{ "%.2f"|format(ps.overtime_pay) }}</td></tr>
+          <tr><td>Performance / Festival Bonus</td><td class="text-end">{{ "%.2f"|format(ps.bonus_amount) }}</td></tr>
+          <tr class="table-secondary fw-bold"><td>Gross Earnings</td><td class="text-end">₹{{ "%.2f"|format(ps.gross_salary) }}</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="col-6">
+      <table class="table table-bordered table-sm">
+        <thead class="table-light"><tr><th>Deductions</th><th class="text-end">Amount (₹)</th></tr></thead>
+        <tbody>
+          <tr><td>Provident Fund (PF)</td><td class="text-end">{{ "%.2f"|format(ps.pf_deduction) }}</td></tr>
+          <tr><td>Income Tax (TDS)</td><td class="text-end">{{ "%.2f"|format(ps.tax_deduction) }}</td></tr>
+          <tr><td>Other Deductions</td><td class="text-end">{{ "%.2f"|format(ps.other_deductions) }}</td></tr>
+          <tr><td>&nbsp;</td><td>&nbsp;</td></tr>
+          <tr class="table-secondary fw-bold"><td>Total Deductions</td><td class="text-end">₹{{ "%.2f"|format(ps.total_deductions) }}</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="bg-light p-3 rounded d-flex justify-content-between align-items-center mt-2">
+    <span class="fw-bold">NET SALARY PAYABLE (Transferred to Bank)</span>
+    <span class="fs-4 fw-bold text-success">₹{{ "%.2f"|format(ps.net_salary) }}</span>
+  </div>
+  <div class="text-muted small mt-3 text-end">Generated on {{ ps.generated_date }} | System-verified document</div>
+</div>
+{% endblock %}
