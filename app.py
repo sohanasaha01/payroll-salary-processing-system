@@ -585,3 +585,249 @@ def attendance():
             conn.close()
             flash("Error 9.3.3: Invalid attendance status.", "danger")
             return redirect(url_for("attendance"))
+        if ot_hours < 0:
+            conn.close()
+            flash("Error 9.3.5: Negative overtime hours are not permitted.", "danger")
+            return redirect(url_for("attendance"))
+
+        try:
+            conn.execute(
+                "INSERT INTO attendance (employee_id, att_date, status, leave_details, overtime_hours) VALUES (?, ?, ?, ?, ?)",
+                (emp_id, att_date, status, leave_details, ot_hours),
+            )
+            log_audit(conn, session["user_id"], "RECORD_ATTENDANCE", "Attendance", f"{emp_id}:{att_date}", f"Status={status}, OT={ot_hours}h")
+            conn.commit()
+            flash(f"Attendance recorded for {emp_id} on {att_date}.", "success")
+        except sqlite3.IntegrityError:
+            flash(f"Error 9.3.4: Duplicate attendance record exists for {emp_id} on {att_date}.", "danger")
+        conn.close()
+        return redirect(url_for("attendance"))
+
+    employees_list = conn.execute("SELECT employee_id, full_name FROM employees WHERE status='Active' ORDER BY employee_id").fetchall()
+    records = conn.execute(
+        """
+        SELECT a.*, e.full_name, e.department
+        FROM attendance a
+        JOIN employees e ON a.employee_id = e.employee_id
+        ORDER BY a.att_date DESC, a.employee_id ASC
+        LIMIT 100
+        """
+    ).fetchall()
+    conn.close()
+    return render_template("attendance.html", employees=employees_list, records=records)
+
+
+# --- Helper: SRS FR-10 Salary Calculation Engine ---
+def compute_employee_salary(conn, emp_id, start_date, end_date):
+    structure = conn.execute(
+        """
+        SELECT * FROM salary_structures
+        WHERE employee_id = ? AND effective_start <= ? AND (effective_end IS NULL OR effective_end >= ?)
+        ORDER BY salary_id DESC LIMIT 1
+        """,
+        (emp_id, end_date, start_date),
+    ).fetchone()
+    if not structure:
+        return None, "Error 10.3.2: No applicable salary structure exists for period."
+
+    att_rows = conn.execute(
+        """
+        SELECT status, overtime_hours FROM attendance
+        WHERE employee_id = ? AND att_date BETWEEN ? AND ?
+        """,
+        (emp_id, start_date, end_date),
+    ).fetchall()
+    if not att_rows:
+        return None, "Error 10.3.3: Required attendance information is missing for selected period."
+
+    total_days = len(att_rows)
+    payable_days = 0.0
+    total_ot = 0.0
+    for r in att_rows:
+        if r["status"] in ("Present", "Paid Leave"):
+            payable_days += 1.0
+        elif r["status"] == "Half-Day":
+            payable_days += 0.5
+        total_ot += float(r["overtime_hours"] or 0.0)
+
+    ratio = payable_days / total_days if total_days > 0 else 0
+    basic_earned = round(structure["basic_salary"] * ratio, 2)
+    allowances_earned = round((structure["hra_allowance"] + structure["special_allowance"]) * ratio, 2)
+    overtime_pay = round(total_ot * structure["overtime_rate_per_hour"], 2)
+    bonus_amount = round(structure["bonus"], 2) if payable_days > 0 else 0.0
+
+    gross_salary = round(basic_earned + allowances_earned + overtime_pay + bonus_amount, 2)
+    pf_deduction = round(basic_earned * (structure["pf_deduction_pct"] / 100.0), 2)
+    tax_deduction = round(gross_salary * (structure["tax_deduction_pct"] / 100.0), 2)
+    other_deductions = round(structure["other_deductions"], 2)
+    total_deductions = round(pf_deduction + tax_deduction + other_deductions, 2)
+    net_salary = round(max(0.0, gross_salary - total_deductions), 2)
+
+    return {
+        "employee_id": emp_id,
+        "total_days": total_days,
+        "working_days_payable": payable_days,
+        "overtime_hours": total_ot,
+        "basic_earned": basic_earned,
+        "allowances_earned": allowances_earned,
+        "overtime_pay": overtime_pay,
+        "bonus_amount": bonus_amount,
+        "gross_salary": gross_salary,
+        "pf_deduction": pf_deduction,
+        "tax_deduction": tax_deduction,
+        "other_deductions": other_deductions,
+        "total_deductions": total_deductions,
+        "net_salary": net_salary,
+    }, None
+
+
+# --- SRS FR-10: Interactive Single-Employee Salary Calculator API ---
+@app.route("/api/calculate-salary", methods=["POST"])
+@login_required
+def api_calculate_salary():
+    data = request.get_json() or {}
+    emp_id = data.get("employee_id", "").strip()
+    start_date = data.get("start_date", "").strip()
+    end_date = data.get("end_date", "").strip()
+
+    if not emp_id or not start_date or not end_date or end_date < start_date:
+        return jsonify({"ok": False, "error": "Error 10.3.5: Invalid employee or payroll period dates."}), 400
+
+    conn = get_db()
+    emp = conn.execute("SELECT * FROM employees WHERE employee_id = ?", (emp_id,)).fetchone()
+    if not emp:
+        conn.close()
+        return jsonify({"ok": False, "error": "Error 10.3.1: Employee does not exist."}), 404
+
+    result, err = compute_employee_salary(conn, emp_id, start_date, end_date)
+    conn.close()
+    if err:
+        return jsonify({"ok": False, "error": err}), 400
+
+    result["employee_name"] = emp["full_name"]
+    result["department"] = emp["department"]
+    return jsonify({"ok": True, "calculation": result})
+
+
+# --- SRS FR-11 & FR-12: Generate Payroll ---
+@app.route("/payroll", methods=["GET", "POST"])
+@login_required
+def payroll():
+    conn = get_db()
+    if request.method == "POST":
+        if session.get("role") != "HR_Admin":
+            conn.close()
+            flash("Unauthorized: Only HR Admin can generate payroll runs.", "danger")
+            return redirect(url_for("payroll"))
+
+        payroll_period = request.form.get("payroll_period", "").strip()
+        start_date = request.form.get("start_date", "").strip()
+        end_date = request.form.get("end_date", "").strip()
+        dept_filter = request.form.get("department_filter", "ALL").strip() or "ALL"
+
+        if not payroll_period or not start_date or not end_date or end_date < start_date:
+            conn.close()
+            flash("Error 11.3.1: Invalid payroll period or date range.", "danger")
+            return redirect(url_for("payroll"))
+
+        dup = conn.execute(
+            "SELECT * FROM payroll_runs WHERE payroll_period = ? AND department_filter = ?",
+            (payroll_period, dept_filter),
+        ).fetchone()
+        if dup:
+            conn.close()
+            flash(f"Error 11.3.5: Duplicate payroll run already exists for {payroll_period} ({dept_filter}).", "danger")
+            return redirect(url_for("payroll"))
+
+        if dept_filter == "ALL":
+            emps = conn.execute("SELECT * FROM employees WHERE status='Active'").fetchall()
+        else:
+            emps = conn.execute("SELECT * FROM employees WHERE status='Active' AND department=?", (dept_filter,)).fetchall()
+
+        if not emps:
+            conn.close()
+            flash("Error 11.3.2: No eligible active employees found.", "danger")
+            return redirect(url_for("payroll"))
+
+        calculated_items = []
+        exceptions = []
+        for e in emps:
+            calc, err = compute_employee_salary(conn, e["employee_id"], start_date, end_date)
+            if err:
+                exceptions.append(f"{e['employee_id']} ({e['full_name']}): {err}")
+            else:
+                calculated_items.append(calc)
+
+        if not calculated_items:
+            conn.close()
+            flash("Error 11.3.3: No employee payroll records could be calculated for the selected period.", "danger")
+            return redirect(url_for("payroll"))
+
+        cur = conn.cursor()
+        cur.execute(
+            """
+            INSERT INTO payroll_runs
+            (payroll_period, start_date, end_date, department_filter, status, created_by, created_date)
+            VALUES (?, ?, ?, ?, 'Draft', ?, ?)
+            """,
+            (
+                payroll_period,
+                start_date,
+                end_date,
+                dept_filter,
+                session["user_id"],
+                datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+            ),
+        )
+        payroll_id = cur.lastrowid
+
+        for item in calculated_items:
+            cur.execute(
+                """
+                INSERT INTO payroll_details
+                (payroll_id, employee_id, working_days_payable, overtime_hours, basic_earned,
+                 allowances_earned, overtime_pay, bonus_amount, gross_salary, pf_deduction,
+                 tax_deduction, other_deductions, total_deductions, net_salary)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    payroll_id,
+                    item["employee_id"],
+                    item["working_days_payable"],
+                    item["overtime_hours"],
+                    item["basic_earned"],
+                    item["allowances_earned"],
+                    item["overtime_pay"],
+                    item["bonus_amount"],
+                    item["gross_salary"],
+                    item["pf_deduction"],
+                    item["tax_deduction"],
+                    item["other_deductions"],
+                    item["total_deductions"],
+                    item["net_salary"],
+                ),
+            )
+
+        log_audit(
+            conn,
+            session["user_id"],
+            "GENERATE_PAYROLL",
+            "PayrollRun",
+            payroll_id,
+            f"Period={payroll_period}, Dept={dept_filter}, Employees={len(calculated_items)}",
+        )
+        conn.commit()
+        conn.close()
+        if exceptions:
+            flash("Payroll draft generated with warnings: " + " | ".join(exceptions), "warning")
+        else:
+            flash(f"Payroll run #{payroll_id} ({payroll_period}) generated in Draft status.", "success")
+        return redirect(url_for("payroll"))
+
+    runs = conn.execute("SELECT * FROM payroll_runs ORDER BY payroll_id DESC").fetchall()
+    conn.close()
+    return render_template("payroll.html", runs=runs)
+
+
+if __name__ == "__main__":
+    app.run(debug=True)
